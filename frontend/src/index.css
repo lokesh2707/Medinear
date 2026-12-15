@@ -1,0 +1,174 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-display: "Newsreader", ui-serif, Georgia, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Ink-neutral ramp (clinical chrome) + teal accent from pharmacy world */
+  --color-mn-bg: #f5f7fa;
+  --color-mn-surface: #ffffff;
+  --color-mn-raised: #eceff4;
+  --color-mn-hairline: rgba(17, 24, 39, 0.08);
+  --color-mn-text: #111827;
+  --color-mn-secondary: #4b5565;
+  --color-mn-muted: #6b7487;
+  --color-mn-accent: #0f766e;
+  --color-mn-accent-ink: #0b5f59;
+  --color-mn-positive: #16a34a;
+  --color-mn-negative: #dc2626;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: 1px solid var(--color-mn-hairline);
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+}
+
+.medinear-div-icon {
+  background: transparent;
+  border: none;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-mn-bg);
+    color: var(--color-mn-text);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: hidden;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  table {
+    max-width: 100%;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Quiet scrollbars — thin track that matches chrome neutrals */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(17, 24, 39, 0.22) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(17, 24, 39, 0.18);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(17, 24, 39, 0.32);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Opt-in: fully hide scrollbars while keeping scroll */
+.mn-scroll-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.mn-scroll-hide::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature: quiet verified-at mark */
+.mn-verified-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-mn-muted);
+}
+
+.mn-verified-mark::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-mn-accent);
+  flex-shrink: 0;
+}
+
+/* Quiet portal surfaces */
+.mn-panel {
+  background: var(--color-mn-surface);
+  border: 1px solid var(--color-mn-hairline);
+  border-radius: 16px;
+}
+
+.mn-toast {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+@media print {
+  header,
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
