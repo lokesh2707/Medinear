@@ -1,4 +1,11 @@
 const AUTH_TOKEN_KEY = 'medinear_auth_token';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
 
 // Keep token in module memory and sessionStorage so refresh restores the session
 let authToken: string | null = null;
@@ -39,7 +46,7 @@ export async function apiRequest<T = any>(
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(resolveApiUrl(path), {
     ...options,
     headers,
   });
@@ -66,7 +73,7 @@ export async function downloadAuthenticatedReport(
   if (authToken) {
     headers.set('Authorization', `Bearer ${authToken}`);
   }
-  const res = await fetch(url, { headers });
+  const res = await fetch(resolveApiUrl(url), { headers });
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(errText || 'Failed to download report.');

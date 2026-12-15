@@ -24,10 +24,14 @@ import {
 const DEFAULT_URI = 'mongodb://127.0.0.1:27017/medinear';
 
 export async function connectMongo(): Promise<void> {
-  const uri = process.env.MONGODB_URI || DEFAULT_URI;
+  const configuredUri = (process.env.MONGODB_URI || '').trim();
+  if (process.env.NODE_ENV === 'production' && !configuredUri) {
+    throw new Error('MONGODB_URI environment variable is required in production.');
+  }
+  const uri = configuredUri || DEFAULT_URI;
   mongoose.set('strictQuery', true);
   await mongoose.connect(uri);
-  console.log(`Connected to MongoDB: ${uri}`);
+  console.log('Connected to MongoDB.');
 }
 
 export async function initializeIndexes(): Promise<void> {
@@ -71,7 +75,7 @@ export async function withTransaction<T>(fn: (session: ClientSession | null) => 
         /Transaction numbers are only allowed on a replica set member/i.test(message) ||
         /replica set/i.test(message) ||
         /IllegalOperation/i.test(message);
-      if (!needsReplicaSet) throw err;
+      if (!needsReplicaSet || process.env.NODE_ENV === 'production') throw err;
       return await fn(null);
     }
   } finally {
