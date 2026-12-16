@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Building2 } from 'lucide-react-native';
 import { extractApiErrorMessage } from '../../../src/api/client';
 import { FormInput } from '../../../src/components/FormInput';
+import { MapLinkResolverBox } from '../../../src/components/MapLinkResolverBox';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { StatusBanner } from '../../../src/components/StatusBanner';
 import { OsmLeafletMap } from '../../../src/features/customer/maps/OsmLeafletMap';
@@ -121,6 +122,23 @@ export default function AddBranchScreen() {
             <Text style={styles.switchLabel}>Open 24/7</Text>
             <Switch value={is247} onValueChange={setIs247} />
           </View>
+
+          <MapLinkResolverBox
+            title="Locate Branch from Google Maps Link"
+            onResolved={(resolved) => {
+              setLatText(String(resolved.lat));
+              setLngText(String(resolved.lng));
+              if (!address.trim()) {
+                setAddress(resolved.addressParts?.street || resolved.displayName);
+              }
+              if (!area.trim() && resolved.addressParts?.area) {
+                setArea(resolved.addressParts.area);
+              }
+              if (!city.trim() && resolved.addressParts?.city) {
+                setCity(resolved.addressParts.city);
+              }
+            }}
+          />
 
           <Text style={styles.mapHint}>Tap the map to set branch coordinates *</Text>
           <OsmLeafletMap

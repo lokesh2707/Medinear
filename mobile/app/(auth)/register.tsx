@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { z } from 'zod';
 import { FormInput } from '../../src/components/FormInput';
+import { MapLinkResolverBox } from '../../src/components/MapLinkResolverBox';
 import { MediNearLogo } from '../../src/components/MediNearLogo';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { ScreenContainer } from '../../src/components/ScreenContainer';
@@ -437,6 +438,27 @@ export default function RegisterScreen() {
             />
           </>
         ) : null}
+
+        <MapLinkResolverBox
+          title={
+            selectedRole === 'pharmacy'
+              ? 'Locate Pharmacy from Google Maps Link'
+              : 'Locate Address from Google Maps Link (Optional)'
+          }
+          onResolved={(resolved) => {
+            setValue('lat', String(resolved.lat), { shouldValidate: true });
+            setValue('lng', String(resolved.lng), { shouldValidate: true });
+            if (!watch('address')?.trim()) {
+              setValue('address', resolved.addressParts?.street || resolved.displayName);
+            }
+            if (!watch('area')?.trim() && resolved.addressParts?.area) {
+              setValue('area', resolved.addressParts.area);
+            }
+            if (!watch('city')?.trim() && resolved.addressParts?.city) {
+              setValue('city', resolved.addressParts.city);
+            }
+          }}
+        />
 
         <Controller
           control={control}
