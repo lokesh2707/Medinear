@@ -1,20 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { colors } from '../src/theme/colors';
+import { SplashScreenView } from '../src/components/SplashScreenView';
 
 export default function IndexScreen() {
-  return (
-    <View style={styles.container}>
-      <ActivityIndicator size="small" color={colors.primary} />
-    </View>
-  );
+  return <SplashScreenView />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

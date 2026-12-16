@@ -23,6 +23,9 @@
     "production": {
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://medinear-api.onrender.com/api"
       }
     }
   },

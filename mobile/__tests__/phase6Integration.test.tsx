@@ -148,9 +148,9 @@ describe('Phase 6 — Cross-Role Integration, Security & HTTP Error Handling', (
       } as AxiosError;
 
       expect(extractApiErrorMessage(timeoutErr)).toBe(
-        'Request timed out. Verify your backend server and connection.'
+        'Request timed out. The MediNear server may be waking up or taking longer than expected. Please try again.'
       );
-      expect(extractApiErrorMessage(offlineErr)).toMatch(/Cannot reach MediNear backend/i);
+      expect(extractApiErrorMessage(offlineErr)).toMatch(/Unable to reach the MediNear server/i);
       expect(extractApiErrorMessage(null, 'Fallback error')).toBe('Fallback error');
     });
   });

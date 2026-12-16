@@ -4,11 +4,24 @@ import * as SecureStore from 'expo-secure-store';
 export const AUTH_TOKEN_STORAGE_KEY = 'medinear_auth_token';
 
 const FALLBACK_API_URL = 'http://localhost:3000/api';
+const LOCALHOST_HOST_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i;
 
 export function getApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (!configured) return FALLBACK_API_URL;
-  return configured.replace(/\/+$/, '');
+  const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+
+  if (!configured) {
+    if (!isDev) {
+      throw new Error('EXPO_PUBLIC_API_URL is required in production builds.');
+    }
+    return FALLBACK_API_URL;
+  }
+
+  const normalized = configured.replace(/\/+$/, '');
+  if (!isDev && LOCALHOST_HOST_RE.test(normalized)) {
+    throw new Error('Production builds cannot use a localhost API URL.');
+  }
+  return normalized;
 }
 
 let inMemoryToken: string | null = null;
@@ -36,7 +49,7 @@ export async function getStoredAuthToken(): Promise<string | null> {
 
 export const apiClient = axios.create({
   baseURL: getApiBaseUrl(),
-  timeout: 15000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -68,10 +81,10 @@ export function extractApiErrorMessage(err: unknown, fallback = 'Request failed.
     const serverMessage = (err.response?.data as { error?: string } | undefined)?.error;
     if (serverMessage) return serverMessage;
     if (err.code === 'ECONNABORTED') {
-      return 'Request timed out. Verify your backend server and connection.';
+      return 'Request timed out. The MediNear server may be waking up or taking longer than expected. Please try again.';
     }
     if (!err.response) {
-      return `Cannot reach MediNear backend (${getApiBaseUrl()}). Check USB ADB forwarding or Wi-Fi.`;
+      return 'Unable to reach the MediNear server right now. It may be waking up or your internet connection may be unavailable. Please try again.';
     }
   }
   if (err instanceof Error && err.message) {
