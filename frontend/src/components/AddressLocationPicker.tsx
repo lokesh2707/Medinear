@@ -648,7 +648,7 @@ export function AddressLocationPicker({
       {/* Interactive Leaflet Verification Map */}
       {pinPosition && isValidCoordinate(pinPosition[0], pinPosition[1]) && (
         <div className="space-y-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="h-[240px] w-full relative">
+          <div className="h-60 w-full relative">
             <MapContainer
               center={pinPosition}
               zoom={mapZoom}
@@ -685,7 +685,7 @@ export function AddressLocationPicker({
                 }}
               >
                 <Popup>
-                  <div className="text-xs text-slate-800 space-y-1 max-w-[220px]">
+                  <div className="text-xs text-slate-800 space-y-1 max-w-55">
                     <div className="font-semibold text-slate-900">
                       {location.confirmed ? 'Confirmed Location' : 'Drag marker or click map to adjust'}
                     </div>

@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/android-icon-foreground.png",
+      "image": "./assets/splash-transparent.png",
       "resizeMode": "contain",
       "backgroundColor": "#0F766E"
     },
