@@ -210,6 +210,7 @@ const ReservationSchema = new Schema(
     confirmed_at: { type: String, default: null },
     fulfilled_at: { type: String, default: null },
     notes: { type: String, default: '' },
+    prescription_image: { type: String, default: '' },
   },
   { collection: 'reservations' }
 );

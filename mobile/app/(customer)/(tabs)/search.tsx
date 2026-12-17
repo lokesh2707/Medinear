@@ -23,7 +23,7 @@ import { colors } from '../../../src/theme/colors';
 import { radius, spacing } from '../../../src/theme/spacing';
 import { typography } from '../../../src/theme/typography';
 
-type SortOption = 'relevance' | 'lowest_price' | 'most_available';
+type SortOption = 'top' | 'lowest_price' | 'highest_price' | 'nearest' | 'most_available';
 
 export default function MedicineSearchScreen() {
   const router = useRouter();
@@ -33,7 +33,7 @@ export default function MedicineSearchScreen() {
   const [queryText, setQueryText] = useState(params.q ?? '');
   const [selectedCategory, setSelectedCategory] = useState<string>(params.category ?? 'all');
   const [rxFilter, setRxFilter] = useState<'' | 'rx' | 'otc'>('');
-  const [sortBy, setSortBy] = useState<SortOption>('relevance');
+  const [sortBy, setSortBy] = useState<SortOption>('top');
 
   const debouncedQuery = useDebounce(queryText, 350);
 
@@ -51,10 +51,18 @@ export default function MedicineSearchScreen() {
     if (sortBy === 'lowest_price') {
       return items.sort((a, b) => (a.lowest_price ?? a.mrp) - (b.lowest_price ?? b.mrp));
     }
+    if (sortBy === 'highest_price') {
+      return items.sort((a, b) => (b.lowest_price ?? b.mrp) - (a.lowest_price ?? a.mrp));
+    }
+    if (sortBy === 'nearest') {
+      return items.sort(
+        (a, b) => (a.nearest_km ?? Number.POSITIVE_INFINITY) - (b.nearest_km ?? Number.POSITIVE_INFINITY)
+      );
+    }
     if (sortBy === 'most_available') {
       return items.sort((a, b) => b.total_available_units - a.total_available_units);
     }
-    return items;
+    return items.sort((a, b) => (b.smart_score ?? 0) - (a.smart_score ?? 0));
   }, [medicinesQuery.data, sortBy]);
 
   const categories = overviewQuery.data?.categories ?? [];
@@ -145,8 +153,10 @@ export default function MedicineSearchScreen() {
 
           {(
             [
-              { key: 'relevance', label: 'Sort: Default' },
-              { key: 'lowest_price', label: 'Lowest Price' },
+              { key: 'top', label: 'Top Recommended' },
+              { key: 'lowest_price', label: 'Price: Low to High' },
+              { key: 'highest_price', label: 'Price: High to Low' },
+              { key: 'nearest', label: 'Nearest' },
               { key: 'most_available', label: 'Most Stock' },
             ] as const
           ).map((item) => {
@@ -185,9 +195,10 @@ export default function MedicineSearchScreen() {
           keyboardShouldPersistTaps="handled"
           refreshing={medicinesQuery.isRefetching}
           onRefresh={() => void medicinesQuery.refetch()}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <MedicineCard
               medicine={item}
+              isTopPick={sortBy === 'top' && index < 3 && item.pharmacies_in_stock > 0}
               onPress={() => router.push(`/(customer)/medicine/${item.id}`)}
             />
           )}

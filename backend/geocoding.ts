@@ -71,6 +71,8 @@ export class GeocodingError extends Error {
 
 const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
 const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse';
+const PHOTON_SEARCH_URL = 'https://photon.komoot.io/api';
+const PHOTON_REVERSE_URL = 'https://photon.komoot.io/reverse';
 const NOMINATIM_USER_AGENT =
   process.env.NOMINATIM_USER_AGENT ||
   'MediNear-LocalDev/1.0 (pharmacy-coordination-platform; local-dev)';
@@ -361,6 +363,83 @@ async function fetchNominatimJson(url: string): Promise<unknown> {
   });
 }
 
+function mapPhotonFeature(feature: Record<string, any>): GeocodeCandidate | null {
+  const coords = feature?.geometry?.coordinates;
+  if (!Array.isArray(coords) || coords.length < 2) return null;
+  const lng = Number(coords[0]);
+  const lat = Number(coords[1]);
+  if (!isValidLatLng(lat, lng)) return null;
+
+  const p = (feature.properties || {}) as Record<string, any>;
+  const streetParts = [p.housenumber, p.street || p.name].filter(Boolean).join(' ');
+  const area = String(p.district || p.locality || p.suburb || '');
+  const city = String(p.city || p.town || p.county || '');
+  const state = String(p.state || '');
+  const pinCode = String(p.postcode || '');
+  const country = String(p.country || '');
+
+  const displayName = [p.name, streetParts !== p.name ? streetParts : '', area, city, state, pinCode, country]
+    .filter(Boolean)
+    .join(', ') || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+  const type = String(p.osm_value || p.type || '').toLowerCase();
+  const precision: GeocodePrecision =
+    p.housenumber || ['house', 'building', 'pharmacy', 'clinic', 'hospital', 'shop', 'amenity'].includes(type)
+      ? 'exact'
+      : ['suburb', 'neighbourhood', 'locality', 'district'].includes(type) || (!streetParts && Boolean(area))
+      ? 'area'
+      : ['city', 'town', 'county', 'state'].includes(type) || (!streetParts && !area && Boolean(city))
+      ? 'city'
+      : 'street';
+
+  return {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
+    displayName,
+    precision,
+    isCityOrBroader: precision === 'city',
+    placeType: String(p.osm_value || p.type || 'location'),
+    addressParts: {
+      street: String(streetParts),
+      area,
+      city,
+      state,
+      pinCode,
+      country,
+    },
+  };
+}
+
+async function fetchPhotonFeatures(url: string): Promise<GeocodeCandidate[]> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': NOMINATIM_USER_AGENT,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw new GeocodingError(
+      'NETWORK_ERROR',
+      'Unable to reach the geocoding service right now. Please check your internet connection and try again.',
+      503
+    );
+  }
+  if (!response.ok) {
+    throw new GeocodingError(
+      'NETWORK_ERROR',
+      `Geocoding request could not be completed (status ${response.status}). Please try again.`,
+      503
+    );
+  }
+  const data = (await response.json()) as { features?: Array<Record<string, any>> };
+  const features = Array.isArray(data?.features) ? data.features : [];
+  return features.map(mapPhotonFeature).filter((c): c is GeocodeCandidate => c !== null);
+}
+
 export async function geocodeAddress(input: StructuredAddressInput): Promise<GeocodeSearchResult> {
   const fullQuery = buildFullAddressQuery(input);
   if (fullQuery.length < 3) {
@@ -395,12 +474,23 @@ export async function geocodeAddress(input: StructuredAddressInput): Promise<Geo
     limit: '5',
   });
 
-  const rawData = await fetchNominatimJson(`${NOMINATIM_SEARCH_URL}?${params.toString()}`);
-  const rawList = Array.isArray(rawData) ? rawData : [];
+  let rawList: unknown[] = [];
+  let photonFallback: GeocodeCandidate[] | null = null;
+  try {
+    const rawData = await fetchNominatimJson(`${NOMINATIM_SEARCH_URL}?${params.toString()}`);
+    rawList = Array.isArray(rawData) ? rawData : [];
+  } catch (err) {
+    if (err instanceof GeocodingError && err.code === 'NETWORK_ERROR') {
+      const photonParams = new URLSearchParams({ q: fullQuery, limit: '5', lang: 'en' });
+      photonFallback = await fetchPhotonFeatures(`${PHOTON_SEARCH_URL}?${photonParams.toString()}`);
+    } else {
+      throw err;
+    }
+  }
 
   const deduped: GeocodeCandidate[] = [];
-  for (const item of rawList) {
-    const mapped = mapNominatimRecord(item as Record<string, any>);
+  const candidates = photonFallback ?? rawList.map((item) => mapNominatimRecord(item as Record<string, any>));
+  for (const mapped of candidates) {
     if (!mapped) continue;
     const duplicate = deduped.some(
       (existing) =>
@@ -465,27 +555,53 @@ export async function reverseGeocodeCoordinates(
     zoom: '18',
   });
 
-  const rawData = (await fetchNominatimJson(
-    `${NOMINATIM_REVERSE_URL}?${params.toString()}`
-  )) as Record<string, any>;
+  let payload: Omit<ReverseGeocodeResult, 'cached'> | null = null;
+  try {
+    const rawData = (await fetchNominatimJson(
+      `${NOMINATIM_REVERSE_URL}?${params.toString()}`
+    )) as Record<string, any>;
 
-  if (!rawData || rawData.error) {
-    throw new GeocodingError(
-      'NO_RESULTS',
-      'Could not resolve a street address at the selected map pin.',
-      404
-    );
+    if (!rawData || rawData.error) {
+      throw new GeocodingError(
+        'NO_RESULTS',
+        'Could not resolve a street address at the selected map pin.',
+        404
+      );
+    }
+
+    const precision = classifyPrecision(rawData);
+    payload = {
+      lat,
+      lng,
+      displayName: String(rawData.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`),
+      precision,
+      isCityOrBroader: precision === 'city' || precision === 'region',
+      addressParts: extractAddressParts(rawData.address),
+    };
+  } catch (err) {
+    if (err instanceof GeocodingError && err.code === 'NETWORK_ERROR') {
+      const photonParams = new URLSearchParams({ lat: String(lat), lon: String(lng), lang: 'en' });
+      const fallback = await fetchPhotonFeatures(`${PHOTON_REVERSE_URL}?${photonParams.toString()}`);
+      if (fallback.length === 0) {
+        throw new GeocodingError(
+          'NO_RESULTS',
+          'Could not resolve a street address at the selected map pin.',
+          404
+        );
+      }
+      const best = fallback[0];
+      payload = {
+        lat,
+        lng,
+        displayName: best.displayName,
+        precision: best.precision,
+        isCityOrBroader: best.isCityOrBroader,
+        addressParts: best.addressParts,
+      };
+    } else {
+      throw err;
+    }
   }
-
-  const precision = classifyPrecision(rawData);
-  const payload: Omit<ReverseGeocodeResult, 'cached'> = {
-    lat,
-    lng,
-    displayName: String(rawData.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`),
-    precision,
-    isCityOrBroader: precision === 'city' || precision === 'region',
-    addressParts: extractAddressParts(rawData.address),
-  };
 
   await setCachedValue(cacheKey, 'reverse', payload);
   return { ...payload, cached: false };

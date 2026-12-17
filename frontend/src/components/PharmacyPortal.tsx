@@ -1622,6 +1622,28 @@ export function PharmacyPortal({ user, onRequestAuth }: PharmacyPortalProps) {
                         Notes: {reservationDetail.notes}
                       </div>
                     )}
+                    {reservationDetail.prescription_image && (
+                      <div className="space-y-1.5 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold uppercase text-slate-500">
+                            Customer Prescription
+                          </span>
+                          <a
+                            href={reservationDetail.prescription_image}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-teal-700 hover:underline"
+                          >
+                            Open Full Image
+                          </a>
+                        </div>
+                        <img
+                          src={reservationDetail.prescription_image}
+                          alt="Customer prescription"
+                          className="w-full max-h-64 object-contain rounded border border-slate-200 bg-white"
+                        />
+                      </div>
+                    )}
                     <div className="text-[11px] font-mono break-all text-slate-500">
                       QR: {reservationDetail.qr_token}
                     </div>
@@ -1807,6 +1829,7 @@ export function PharmacyPortal({ user, onRequestAuth }: PharmacyPortalProps) {
                           </div>
                           <div className="text-xs text-slate-500">
                             Customer: {r.customer_name} ({r.customer_phone || 'No phone'}) · Note: {r.notes || 'None'}
+                            {r.prescription_image ? ' · Prescription attached' : ''}
                           </div>
                         </div>
 

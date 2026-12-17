@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -208,6 +209,17 @@ export default function PharmacyReservationDetailScreen() {
           </View>
         </View>
 
+        {res.prescription_image ? (
+          <View style={styles.card}>
+            <Text style={styles.rxTitle}>Customer Prescription</Text>
+            <Image
+              source={{ uri: res.prescription_image }}
+              style={styles.rxImage}
+              resizeMode="contain"
+            />
+          </View>
+        ) : null}
+
         {actionError ? <StatusBanner variant="error" message={actionError} /> : null}
         {actionSuccess ? <StatusBanner variant="success" message={actionSuccess} /> : null}
 
@@ -336,5 +348,15 @@ const styles = StyleSheet.create({
   },
   actionsWrap: {
     gap: spacing.sm,
+  },
+  rxTitle: {
+    ...typography.h3,
+    color: colors.text,
+  },
+  rxImage: {
+    width: '100%',
+    height: 260,
+    borderRadius: radius.md,
+    backgroundColor: colors.raisedSurface,
   },
 });

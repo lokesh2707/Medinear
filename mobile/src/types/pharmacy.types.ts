@@ -154,6 +154,7 @@ export interface PharmacyReservationRecord {
   confirmed_at: string | null;
   fulfilled_at: string | null;
   notes: string;
+  prescription_image?: string;
   brand_name?: string;
   strength?: string;
   dosage_form?: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Clock, XCircle } from 'lucide-react-native';
@@ -154,6 +154,17 @@ export default function ReservationDetailScreen() {
 
         <ReservationQrCard reservation={res} nowMs={nowMs} />
 
+        {res.prescription_image ? (
+          <View style={styles.card}>
+            <Text style={styles.rxTitle}>Uploaded Prescription</Text>
+            <Image
+              source={{ uri: res.prescription_image }}
+              style={styles.rxImage}
+              resizeMode="contain"
+            />
+          </View>
+        ) : null}
+
         {actionError ? <StatusBanner variant="error" message={actionError} /> : null}
 
         {canCancel ? (
@@ -277,5 +288,15 @@ const styles = StyleSheet.create({
     color: colors.text,
     flexShrink: 1,
     textAlign: 'right',
+  },
+  rxTitle: {
+    ...typography.h3,
+    color: colors.text,
+  },
+  rxImage: {
+    width: '100%',
+    height: 220,
+    borderRadius: radius.md,
+    backgroundColor: colors.raisedSurface,
   },
 });

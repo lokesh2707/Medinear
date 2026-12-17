@@ -92,15 +92,15 @@ export function createUserLocationDivIcon(): L.DivIcon {
 }
 
 export function createAddressPinDivIcon(confirmed: boolean): L.DivIcon {
-  const fill = confirmed ? '#0D9488' : '#0F172A';
+  const fill = confirmed ? '#0D9488' : '#E11D48';
   return L.divIcon({
     className: 'medinear-div-icon',
-    html: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40" style="filter:drop-shadow(0 3px 5px rgba(15,23,42,0.3));transform:translate(-16px,-38px);">
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40" style="display:block;filter:drop-shadow(0 3px 5px rgba(15,23,42,0.38));">
       <path d="M16 1C7.716 1 1 7.716 1 16c0 10.2 13.1 21.7 14.3 22.7a1.1 1.1 0 0 0 1.4 0C17.9 37.7 31 26.2 31 16 31 7.716 24.284 1 16 1z" fill="${fill}" stroke="#FFFFFF" stroke-width="2"/>
       <circle cx="16" cy="15.5" r="5" fill="#FFFFFF"/>
     </svg>`,
-    iconSize: [0, 0],
-    iconAnchor: [0, 0],
+    iconSize: [32, 40],
+    iconAnchor: [16, 38],
     popupAnchor: [0, -38],
   });
 }

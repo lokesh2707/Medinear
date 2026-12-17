@@ -123,8 +123,12 @@ export function useReservationDetailQuery(id: string | undefined) {
 export function useCreateReservationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { inventory_id: string; quantity: number; notes?: string }) =>
-      customerService.createReservation(payload),
+    mutationFn: (payload: {
+      inventory_id: string;
+      quantity: number;
+      notes?: string;
+      prescription_image?: string;
+    }) => customerService.createReservation(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: customerQueryKeys.reservations });
       void queryClient.invalidateQueries({ queryKey: ['customer', 'medicine'] });

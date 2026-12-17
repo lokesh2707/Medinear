@@ -58,6 +58,7 @@ export interface MedicineSummary {
   savings_vs_mrp: number;
   nearest_km: number | null;
   alternatives_count: number;
+  smart_score?: number;
 }
 
 export interface MedicineRecord {
@@ -281,6 +282,7 @@ export interface ReservationRecord {
   confirmed_at: string | null;
   fulfilled_at: string | null;
   notes: string;
+  prescription_image?: string;
   brand_name: string;
   strength?: string;
   dosage_form?: string;

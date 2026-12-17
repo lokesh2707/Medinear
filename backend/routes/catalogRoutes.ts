@@ -79,6 +79,7 @@ catalogRouter.get('/medicines', async (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   const categoryId = String(req.query.category || '').trim();
   const rxFilter = String(req.query.rx || '').trim();
+  const sortMode = String(req.query.sort || 'top').trim();
   const userLat = Number(req.query.lat) || 37.768;
   const userLng = Number(req.query.lng) || -122.42;
 
@@ -110,7 +111,7 @@ catalogRouter.get('/medicines', async (req, res) => {
   const altMap: Record<string, number> = {};
   for (const a of altCounts) altMap[a._id] = a.cnt;
 
-  const enriched = filtered.map((m) => {
+  const enriched = filtered.map((m): Record<string, any> => {
     const listings = invAll
       .filter((i) => i.medicine_id === m.id)
       .map((i): Record<string, any> => {
@@ -129,6 +130,18 @@ catalogRouter.get('/medicines', async (req, res) => {
       (l) => l.freshness.label === 'Fresh' && l.confirmation_status === 'confirmed'
     ).length;
     const totalAvailable = inStockListings.reduce((sum, l) => sum + l.available_qty, 0);
+    const savingsVsMrp = lowestPrice !== null ? Number((m.mrp - lowestPrice).toFixed(2)) : 0;
+    const proximityBoost = nearestKm !== null ? Math.max(0, 20 - nearestKm * 0.8) : 0;
+    const smartScore = Number(
+      (
+        (inStockListings.length > 0 ? 35 : 0) +
+        Math.min(20, inStockListings.length * 4) +
+        Math.min(18, freshCount * 4.5) +
+        Math.min(15, (m.search_count || 0) * 0.5) +
+        Math.min(10, Math.max(0, savingsVsMrp) * 0.4) +
+        proximityBoost
+      ).toFixed(1)
+    );
 
     return {
       ...m,
@@ -136,10 +149,27 @@ catalogRouter.get('/medicines', async (req, res) => {
       fresh_verified_count: freshCount,
       total_available_units: totalAvailable,
       lowest_price: lowestPrice,
-      savings_vs_mrp: lowestPrice !== null ? Number((m.mrp - lowestPrice).toFixed(2)) : 0,
+      savings_vs_mrp: savingsVsMrp,
       nearest_km: nearestKm,
       alternatives_count: altMap[m.id] || 0,
+      smart_score: smartScore,
     };
+  });
+
+  enriched.sort((a, b) => {
+    if (sortMode === 'price_asc') {
+      return (a.lowest_price ?? a.mrp) - (b.lowest_price ?? b.mrp);
+    }
+    if (sortMode === 'price_desc') {
+      return (b.lowest_price ?? b.mrp) - (a.lowest_price ?? a.mrp);
+    }
+    if (sortMode === 'nearest') {
+      return (a.nearest_km ?? Number.POSITIVE_INFINITY) - (b.nearest_km ?? Number.POSITIVE_INFINITY);
+    }
+    if (sortMode === 'available') {
+      return b.total_available_units - a.total_available_units;
+    }
+    return b.smart_score - a.smart_score;
   });
 
   res.json({ medicines: enriched });
@@ -727,7 +757,7 @@ catalogRouter.get('/stockproof/live', async (_req, res) => {
 
 catalogRouter.post('/reservations', requireAuth(['customer']), async (req: AuthedRequest, res) => {
   await sweepExpiredReservations();
-  const { inventory_id, quantity, notes = '' } = req.body || {};
+  const { inventory_id, quantity, notes = '', prescription_image = '' } = req.body || {};
   const qty = Number(quantity);
 
   if (typeof inventory_id !== 'string' || !inventory_id) {
@@ -737,6 +767,18 @@ catalogRouter.post('/reservations', requireAuth(['customer']), async (req: Authe
   if (!Number.isInteger(qty) || qty < 1 || qty > 20) {
     res.status(400).json({ error: 'Quantity must be an integer between 1 and 20.' });
     return;
+  }
+
+  let normalizedPrescriptionImage = '';
+  if (typeof prescription_image === 'string' && prescription_image.trim()) {
+    const trimmed = prescription_image.trim();
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) || trimmed.length > 750_000) {
+      res.status(400).json({
+        error: 'Prescription image must be a valid JPEG, PNG, or WebP image under 500 KB.',
+      });
+      return;
+    }
+    normalizedPrescriptionImage = trimmed;
   }
 
   const lockMinutes = await getConfigNumber('lock_duration_minutes', 45);
@@ -807,6 +849,7 @@ catalogRouter.post('/reservations', requireAuth(['customer']), async (req: Authe
             expires_at: expiresIso,
             created_at: nowIso,
             notes: String(notes).trim().slice(0, 240),
+            prescription_image: normalizedPrescriptionImage,
           },
         ],
         { session }

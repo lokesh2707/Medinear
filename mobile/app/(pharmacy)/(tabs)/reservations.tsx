@@ -187,6 +187,7 @@ export default function PharmacyReservationsScreen() {
                     </Text>
                     <Text style={styles.customer}>
                       Customer: {item.customer_name || 'Customer'}
+                      {item.prescription_image ? ' · Prescription attached' : ''}
                     </Text>
                   </View>
                   <View

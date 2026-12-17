@@ -24,6 +24,7 @@ import {
   Package,
 } from 'lucide-react';
 import { apiRequest, formatRelativeTime, formatCountdown } from '../lib/api';
+import { compressPrescriptionImage } from '../lib/imageUtils';
 import type {
   Category,
   HeatmapZone,
@@ -90,6 +91,9 @@ export function CustomerPortal({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [rxFilter, setRxFilter] = useState<'all' | 'rx' | 'otc'>('all');
+  const [medicineSort, setMedicineSort] = useState<
+    'top' | 'price_asc' | 'price_desc' | 'nearest' | 'available'
+  >('top');
   const [radiusKm, setRadiusKm] = useState<number>(() =>
     user?.preferred_radius_km && user.preferred_radius_km > 0 ? user.preferred_radius_km : 0
   ); // 0 = show all verified regions by default
@@ -133,6 +137,7 @@ export function CustomerPortal({
   } | null>(null);
   const [reserveQty, setReserveQty] = useState(1);
   const [reserveNotes, setReserveNotes] = useState('');
+  const [reservePrescriptionImage, setReservePrescriptionImage] = useState('');
   const [disputeTarget, setDisputeTarget] = useState<{
     inventoryId: string;
     brandName: string;
@@ -236,7 +241,7 @@ export function CustomerPortal({
         apiRequest(
           `/api/medicines?q=${encodeURIComponent(searchQuery)}&category=${encodeURIComponent(
             selectedCategory
-          )}&rx=${rxFilter}${locQs}`
+          )}&rx=${rxFilter}&sort=${medicineSort}${locQs}`
         ),
         apiRequest(
           `/api/pharmacies?q=${encodeURIComponent(searchQuery)}${locQs}${radiusQs}${
@@ -265,7 +270,7 @@ export function CustomerPortal({
     } catch {
       // handled gracefully
     }
-  }, [searchQuery, selectedCategory, rxFilter, userLocation?.lat, userLocation?.lng, radiusKm, selectedMedicineId]);
+  }, [searchQuery, selectedCategory, rxFilter, medicineSort, userLocation?.lat, userLocation?.lng, radiusKm, selectedMedicineId]);
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -371,11 +376,13 @@ export function CustomerPortal({
           inventory_id: reserveTarget.inventoryId,
           quantity: reserveQty,
           notes: reserveNotes,
+          prescription_image: reservePrescriptionImage,
         }),
       });
       setReserveTarget(null);
       setReserveQty(1);
       setReserveNotes('');
+      setReservePrescriptionImage('');
       showToast('success', `Stock locked under code ${res.reservation.code}`);
       setSelectedQrReservation(res.reservation);
       setSelectedReservationId(res.reservation.id);
@@ -1227,7 +1234,23 @@ export function CustomerPortal({
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={medicineSort}
+                    onChange={(e) =>
+                      setMedicineSort(
+                        e.target.value as 'top' | 'price_asc' | 'price_desc' | 'nearest' | 'available'
+                      )
+                    }
+                    className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
+                    aria-label="Sort medicines"
+                  >
+                    <option value="top">Top Recommended (Smart)</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
+                    <option value="nearest">Nearest Pharmacy</option>
+                    <option value="available">Most Stock Available</option>
+                  </select>
                   <select
                     value={rxFilter}
                     onChange={(e) => setRxFilter(e.target.value as 'all' | 'rx' | 'otc')}
@@ -1259,15 +1282,22 @@ export function CustomerPortal({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {medicines.map((med) => (
+                  {medicines.map((med, idx) => (
                     <div
                       key={med.id}
                       className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-teal-500 transition-colors"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs text-slate-500">
-                          <span>
-                            {med.category_name} · {med.rx_required ? 'Rx' : 'OTC'}
+                          <span className="inline-flex items-center gap-1.5">
+                            {medicineSort === 'top' && idx < 3 && med.pharmacies_in_stock > 0 && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-teal-50 text-teal-700 border border-teal-200">
+                                Top Pick
+                              </span>
+                            )}
+                            <span>
+                              {med.category_name} · {med.rx_required ? 'Rx' : 'OTC'}
+                            </span>
                           </span>
                           <span className="font-mono tabular-nums text-[11px]">{med.strength}</span>
                         </div>
@@ -1937,6 +1967,18 @@ export function CustomerPortal({
                           <li>Confirm medicine, quantity, and price at the counter.</li>
                           <li>Pharmacist scans/fulfills the reservation and releases your locked units.</li>
                         </ol>
+                        {selectedReservationDetail.prescription_image && (
+                          <div className="border border-slate-200 rounded-lg p-3 space-y-2 bg-slate-50">
+                            <div className="text-xs font-semibold text-slate-600">
+                              Uploaded Prescription
+                            </div>
+                            <img
+                              src={selectedReservationDetail.prescription_image}
+                              alt="Uploaded prescription"
+                              className="w-full max-h-48 object-contain rounded border border-slate-200 bg-white"
+                            />
+                          </div>
+                        )}
                         {isValidCoordinate(
                           selectedReservationDetail.lat ?? null,
                           selectedReservationDetail.lng ?? null
@@ -2415,6 +2457,47 @@ export function CustomerPortal({
                   placeholder="e.g. Arriving in 25 minutes"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Prescription Image (Optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressPrescriptionImage(file);
+                      setReservePrescriptionImage(compressed);
+                    } catch (err) {
+                      showToast(
+                        'error',
+                        err instanceof Error ? err.message : 'Could not process prescription image.'
+                      );
+                    }
+                  }}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100"
+                />
+                {reservePrescriptionImage && (
+                  <div className="mt-2 flex items-center gap-3 p-2 bg-slate-50 border border-slate-200 rounded-lg">
+                    <img
+                      src={reservePrescriptionImage}
+                      alt="Prescription preview"
+                      className="w-14 h-14 object-cover rounded border border-slate-200"
+                    />
+                    <div className="flex-1 text-xs text-slate-600">Prescription image attached</div>
+                    <button
+                      type="button"
+                      onClick={() => setReservePrescriptionImage('')}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-sm">

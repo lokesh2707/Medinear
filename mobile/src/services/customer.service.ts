@@ -177,6 +177,7 @@ export const customerService = {
     inventory_id: string;
     quantity: number;
     notes?: string;
+    prescription_image?: string;
   }): Promise<ReservationRecord> {
     const { data } = await apiClient.post<{ reservation: ReservationRecord }>(
       API_ENDPOINTS.RESERVATIONS.CREATE,

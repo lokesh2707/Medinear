@@ -9,9 +9,10 @@ import { typography } from '../../../theme/typography';
 interface MedicineCardProps {
   medicine: MedicineSummary;
   onPress: () => void;
+  isTopPick?: boolean;
 }
 
-export function MedicineCard({ medicine, onPress }: MedicineCardProps) {
+export function MedicineCard({ medicine, onPress, isTopPick = false }: MedicineCardProps) {
   const inStock = medicine.pharmacies_in_stock > 0;
 
   return (
@@ -30,6 +31,11 @@ export function MedicineCard({ medicine, onPress }: MedicineCardProps) {
             <Text style={styles.brandName} numberOfLines={1}>
               {medicine.brand_name}
             </Text>
+            {isTopPick ? (
+              <View style={styles.topPickBadge}>
+                <Text style={styles.topPickText}>Top Pick</Text>
+              </View>
+            ) : null}
             <View
               style={[
                 styles.rxBadge,
@@ -155,6 +161,18 @@ const styles = StyleSheet.create({
   },
   otcText: {
     color: colors.textSecondary,
+  },
+  topPickBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.primarySoft,
+  },
+  topPickText: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primaryDark,
   },
   molecule: {
     ...typography.caption,

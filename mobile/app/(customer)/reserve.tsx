@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Camera, ImagePlus, Lock } from 'lucide-react-native';
 import { extractApiErrorMessage } from '../../src/api/client';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
@@ -27,8 +28,57 @@ export default function CreateReservationScreen() {
 
   const [quantityText, setQuantityText] = useState('1');
   const [notes, setNotes] = useState('');
+  const [prescriptionImage, setPrescriptionImage] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const submittingRef = useRef(false);
+
+  const handlePickPrescription = async (source: 'library' | 'camera') => {
+    setErrorMsg(null);
+    try {
+      if (source === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setErrorMsg('Camera permission is required to capture a prescription photo.');
+          return;
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setErrorMsg('Photo library permission is required to select a prescription image.');
+          return;
+        }
+      }
+
+      const result =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({
+              mediaTypes: ['images'],
+              base64: true,
+              quality: 0.4,
+            })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              base64: true,
+              quality: 0.4,
+            });
+
+      if (result.canceled || !result.assets?.[0]) return;
+      const asset = result.assets[0];
+      if (!asset.base64) {
+        setErrorMsg('Could not read image data. Please try another photo.');
+        return;
+      }
+      const mime = asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+      const dataUrl = `data:${mime};base64,${asset.base64}`;
+      if (dataUrl.length > 750_000) {
+        setErrorMsg('Selected image is too large. Please choose a smaller photo.');
+        return;
+      }
+      setPrescriptionImage(dataUrl);
+    } catch {
+      setErrorMsg('Could not open image picker.');
+    }
+  };
 
   const createMutation = useCreateReservationMutation();
 
@@ -58,6 +108,7 @@ export default function CreateReservationScreen() {
         inventory_id: params.inventoryId,
         quantity: parsedQty,
         notes: notes.trim(),
+        ...(prescriptionImage ? { prescription_image: prescriptionImage } : {}),
       });
       router.replace(`/(customer)/reservation/${created.id}`);
     } catch (err) {
@@ -122,6 +173,38 @@ export default function CreateReservationScreen() {
             onChangeText={setNotes}
             maxLength={240}
           />
+
+          <View style={styles.rxBox}>
+            <Text style={styles.rxLabel}>Prescription Image (Optional)</Text>
+            <View style={styles.rxActions}>
+              <Pressable
+                onPress={() => void handlePickPrescription('library')}
+                style={styles.rxBtn}
+              >
+                <ImagePlus size={16} color={colors.primaryDark} />
+                <Text style={styles.rxBtnText}>Gallery</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handlePickPrescription('camera')}
+                style={styles.rxBtn}
+              >
+                <Camera size={16} color={colors.primaryDark} />
+                <Text style={styles.rxBtnText}>Camera</Text>
+              </Pressable>
+            </View>
+            {prescriptionImage ? (
+              <View style={styles.rxPreviewWrap}>
+                <Image
+                  source={{ uri: prescriptionImage }}
+                  style={styles.rxPreview}
+                  resizeMode="contain"
+                />
+                <Pressable onPress={() => setPrescriptionImage('')}>
+                  <Text style={styles.rxRemoveText}>Remove Prescription</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
 
           {qtyValid && unitPrice > 0 ? (
             <View style={styles.totalRow}>
@@ -232,5 +315,52 @@ const styles = StyleSheet.create({
   totalValue: {
     ...typography.h2,
     color: colors.primaryDark,
+  },
+  rxBox: {
+    gap: spacing.xs + 2,
+  },
+  rxLabel: {
+    ...typography.label,
+    color: colors.text,
+  },
+  rxActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  rxBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.raisedSurface,
+  },
+  rxBtnText: {
+    ...typography.label,
+    color: colors.primaryDark,
+  },
+  rxPreviewWrap: {
+    marginTop: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.raisedSurface,
+    padding: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  rxPreview: {
+    width: '100%',
+    height: 160,
+    borderRadius: radius.sm,
+  },
+  rxRemoveText: {
+    ...typography.caption,
+    color: colors.error,
+    fontWeight: '600',
   },
 });
