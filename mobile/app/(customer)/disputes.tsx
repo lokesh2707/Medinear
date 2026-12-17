@@ -9,13 +9,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AlertTriangle } from 'lucide-react-native';
 import { extractApiErrorMessage } from '../../src/api/client';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { StatusBanner } from '../../src/components/StatusBanner';
 import { useCreateDisputeMutation, useMyDisputesQuery } from '../../src/hooks/useCustomerQueries';
+import { useAuth } from '../../src/store/auth.store';
 import { colors } from '../../src/theme/colors';
 import { radius, spacing } from '../../src/theme/spacing';
 import { typography } from '../../src/theme/typography';
@@ -28,6 +29,9 @@ const DISPUTE_REASONS = [
 ] as const;
 
 export default function CustomerDisputesScreen() {
+  const router = useRouter();
+  const { status, user, setPendingAuthAction } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   const params = useLocalSearchParams<{ inventoryId?: string; medicineName?: string }>();
   const disputesQuery = useMyDisputesQuery();
   const createDisputeMutation = useCreateDisputeMutation();
@@ -36,6 +40,37 @@ export default function CustomerDisputesScreen() {
   const [details, setDetails] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const handleSignInForDispute = () => {
+    setPendingAuthAction({
+      type: 'dispute',
+      params: {
+        inventoryId: params.inventoryId,
+        medicineName: params.medicineName,
+      },
+    });
+    router.push('/(auth)/login');
+  };
+
+  if (!isAuthenticatedCustomer) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.card}>
+            <View style={styles.headerRow}>
+              <AlertTriangle size={18} color={colors.warning} />
+              <Text style={styles.title}>Sign In Required for Stock Disputes</Text>
+            </View>
+            <StatusBanner
+              variant="info"
+              message="Customer authentication is required to submit or track stock disputes."
+            />
+            <PrimaryButton title="Sign In to Continue" onPress={handleSignInForDispute} />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   const handleSubmit = async () => {
     setFormError(null);

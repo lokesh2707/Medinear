@@ -7,6 +7,7 @@ import {
   Package,
   User,
 } from 'lucide-react-native';
+import { BrandHeader } from '../../../src/components/BrandHeader';
 import { colors } from '../../../src/theme/colors';
 
 export default function PharmacyTabsLayout() {
@@ -36,7 +37,8 @@ export default function PharmacyTabsLayout() {
         name="index"
         options={{
           title: 'Dashboard',
-          headerTitle: 'Pharmacy Dashboard',
+          header: () => <BrandHeader title="MediNear" subtitle="Pharmacy operations" />,
+          headerShadowVisible: false,
           tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} />,
         }}
       />

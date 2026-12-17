@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { CalendarCheck2, Home, MapPin, Search, User } from 'lucide-react-native';
+import { BrandHeader } from '../../../src/components/BrandHeader';
 import { colors } from '../../../src/theme/colors';
 
 export default function CustomerTabsLayout() {
@@ -30,7 +31,8 @@ export default function CustomerTabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          headerTitle: 'MediNear',
+          header: () => <BrandHeader />,
+          headerShadowVisible: false,
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
         }}
       />
@@ -61,8 +63,8 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
-          headerTitle: 'My Profile',
+          title: 'Account',
+          headerTitle: 'Account',
           tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />

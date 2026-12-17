@@ -15,19 +15,53 @@ import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { StatusBanner } from '../../../src/components/StatusBanner';
 import { formatServerCountdown } from '../../../src/features/customer/reservations/reservationUtils';
 import { useReservationsQuery } from '../../../src/hooks/useCustomerQueries';
+import { useAuth } from '../../../src/store/auth.store';
 import { colors } from '../../../src/theme/colors';
 import { radius, spacing } from '../../../src/theme/spacing';
 import { typography } from '../../../src/theme/typography';
 
 export default function ReservationsListScreen() {
   const router = useRouter();
+  const { status, user } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   const reservationsQuery = useReservationsQuery();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
+    if (!isAuthenticatedCustomer) return;
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isAuthenticatedCustomer]);
+
+  if (!isAuthenticatedCustomer) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <View style={styles.guestContainer}>
+          <View style={styles.guestCard}>
+            <View style={styles.guestIconWrap}>
+              <CalendarCheck2 size={28} color={colors.primaryDark} />
+            </View>
+            <Text style={styles.guestTitle}>Sign in to view your reservations</Text>
+            <Text style={styles.guestCopy}>
+              Sign in with a customer account to lock medicine stock, track live StockProof
+              countdowns, and view your QR pickup passes.
+            </Text>
+            <View style={styles.guestActions}>
+              <PrimaryButton
+                title="Customer Sign In"
+                onPress={() => router.push('/(auth)/login')}
+              />
+              <PrimaryButton
+                title="Create Account"
+                variant="outline"
+                onPress={() => router.push('/(auth)/register')}
+              />
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (reservationsQuery.isLoading) {
     return (
@@ -258,5 +292,42 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  guestContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  guestCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    padding: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  guestIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestTitle: {
+    ...typography.h2,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  guestCopy: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  guestActions: {
+    width: '100%',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
 });

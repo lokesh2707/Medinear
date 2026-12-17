@@ -8,25 +8,71 @@ import { extractApiErrorMessage } from '../../src/api/client';
 import { FormInput } from '../../src/components/FormInput';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { StatusBanner } from '../../src/components/StatusBanner';
-import { useCreateReservationMutation } from '../../src/hooks/useCustomerQueries';
+import {
+  useCreateReservationMutation,
+  useMedicineDetailQuery,
+} from '../../src/hooks/useCustomerQueries';
+import { useAuth } from '../../src/store/auth.store';
 import { colors } from '../../src/theme/colors';
 import { radius, spacing } from '../../src/theme/spacing';
 import { typography } from '../../src/theme/typography';
 
 export default function CreateReservationScreen() {
   const router = useRouter();
+  const { status, user, setPendingAuthAction } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   const params = useLocalSearchParams<{
     inventoryId: string;
+    medicineId?: string;
     medicineName?: string;
     pharmacyName?: string;
     price?: string;
     availableQty?: string;
+    quantity?: string;
   }>();
 
-  const maxAvailable = Math.min(20, Math.max(1, Number(params.availableQty) || 20));
-  const unitPrice = Number(params.price) || 0;
+  const medicineDetailQuery = useMedicineDetailQuery(params.medicineId ?? '');
+  const liveListing = medicineDetailQuery?.data?.listings?.find(
+    (l) => (l.inventory_id ?? l.id) === params.inventoryId,
+  );
+  const liveMedicineName =
+    medicineDetailQuery?.data?.medicine?.brand_name ?? params.medicineName ?? 'Selected Medicine';
 
-  const [quantityText, setQuantityText] = useState('1');
+  const initialPrice = Number(params.price) || 0;
+  const initialAvailable = Number(params.availableQty);
+  const unitPrice = liveListing ? liveListing.price : initialPrice;
+  const isOutOfStock = Boolean(liveListing && liveListing.available_qty <= 0);
+  const isUnavailable = Boolean(
+    params.medicineId && medicineDetailQuery?.isSuccess && !liveListing,
+  );
+  const liveAvailable = liveListing
+    ? liveListing.available_qty
+    : Number.isFinite(initialAvailable) && initialAvailable > 0
+      ? initialAvailable
+      : 20;
+  const maxAvailable = isOutOfStock || isUnavailable ? 0 : Math.min(20, Math.max(1, liveAvailable));
+
+  const priceChanged = Boolean(
+    liveListing &&
+      params.price !== undefined &&
+      Number(params.price) > 0 &&
+      Math.abs(liveListing.price - Number(params.price)) > 0.009,
+  );
+  const stockDropped = Boolean(
+    liveListing &&
+      params.availableQty !== undefined &&
+      Number(params.availableQty) > 0 &&
+      liveListing.available_qty < Number(params.availableQty),
+  );
+
+  const initialQtyParam = Number(params.quantity);
+  const validInitialQty =
+    Number.isInteger(initialQtyParam) && initialQtyParam >= 1 && initialQtyParam <= 20
+      ? String(initialQtyParam)
+      : '1';
+
+  const [quantityText, setQuantityText] = useState(validInitialQty);
+  const [reconfirmedChanges, setReconfirmedChanges] = useState(false);
   const [notes, setNotes] = useState('');
   const [prescriptionImage, setPrescriptionImage] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -84,13 +130,43 @@ export default function CreateReservationScreen() {
 
   const parsedQty = Number(quantityText);
   const qtyValid = Number.isInteger(parsedQty) && parsedQty >= 1 && parsedQty <= 20;
+  const needsReconfirm = (priceChanged || stockDropped) && !reconfirmedChanges;
+
+  const handleSignInToReserve = () => {
+    if (!params.inventoryId) return;
+    setPendingAuthAction({
+      type: 'reserve',
+      params: {
+        inventoryId: params.inventoryId,
+        medicineId: params.medicineId,
+        medicineName: liveMedicineName,
+        pharmacyName: params.pharmacyName,
+        price: unitPrice > 0 ? String(unitPrice) : params.price,
+        availableQty: String(liveAvailable),
+        quantity: qtyValid ? parsedQty : 1,
+      },
+    });
+    router.push('/(auth)/login');
+  };
 
   const handleConfirmReserve = async () => {
     if (submittingRef.current || createMutation.isPending) return;
     setErrorMsg(null);
 
+    if (!isAuthenticatedCustomer) {
+      setErrorMsg('Please sign in with a customer account to reserve stock.');
+      return;
+    }
     if (!params.inventoryId) {
       setErrorMsg('Missing inventory listing ID.');
+      return;
+    }
+    if (isOutOfStock || isUnavailable) {
+      setErrorMsg('This listing is currently out of stock or unavailable.');
+      return;
+    }
+    if (needsReconfirm) {
+      setErrorMsg('Please confirm the updated price or stock availability before reserving.');
       return;
     }
     if (!qtyValid) {
@@ -131,12 +207,38 @@ export default function CreateReservationScreen() {
           </Text>
 
           <View style={styles.summaryBox}>
-            <Text style={styles.medName}>{params.medicineName || 'Selected Medicine'}</Text>
-            <Text style={styles.phmName}>{params.pharmacyName || 'Verified Pharmacy'}</Text>
+            <Text style={styles.medName}>{liveMedicineName}</Text>
+            <Text style={styles.phmName}>
+              {liveListing
+                ? `${liveListing.parent_org_name} (${liveListing.branch_name})`
+                : (params.pharmacyName ?? 'Verified Pharmacy')}
+            </Text>
             <Text style={styles.meta}>
-              Unit price: ${unitPrice.toFixed(2)} · Available: {params.availableQty ?? '—'}
+              Unit price: ${unitPrice.toFixed(2)} · Available:{' '}
+              {liveListing ? liveListing.available_qty : (params.availableQty ?? '—')}
             </Text>
           </View>
+
+          {isUnavailable || isOutOfStock ? (
+            <StatusBanner
+              variant="error"
+              message="Live stock check shows this listing is currently out of stock or unavailable."
+            />
+          ) : null}
+
+          {needsReconfirm && !isOutOfStock && !isUnavailable ? (
+            <View style={{ gap: spacing.xs }}>
+              <StatusBanner
+                variant="info"
+                message={`Live inventory updated: $${unitPrice.toFixed(2)}/unit · ${liveAvailable} available. Please confirm to proceed.`}
+              />
+              <PrimaryButton
+                title="Confirm Updated Terms"
+                variant="outline"
+                onPress={() => setReconfirmedChanges(true)}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.qtyPresetsRow}>
             {[1, 2, 5, 10]
@@ -215,12 +317,30 @@ export default function CreateReservationScreen() {
 
           {errorMsg ? <StatusBanner variant="error" message={errorMsg} /> : null}
 
-          <PrimaryButton
-            title="Confirm Stock Lock"
-            onPress={() => void handleConfirmReserve()}
-            loading={createMutation.isPending}
-            disabled={createMutation.isPending}
-          />
+          {!isAuthenticatedCustomer ? (
+            <View style={{ gap: spacing.xs }}>
+              <StatusBanner
+                variant="info"
+                message="Sign in or create a customer account to lock this stock."
+              />
+              <PrimaryButton
+                title="Sign In to Reserve"
+                onPress={handleSignInToReserve}
+              />
+            </View>
+          ) : (
+            <PrimaryButton
+              title="Confirm Stock Lock"
+              onPress={() => void handleConfirmReserve()}
+              loading={createMutation.isPending}
+              disabled={
+                createMutation.isPending ||
+                isOutOfStock ||
+                isUnavailable ||
+                needsReconfirm
+              }
+            />
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

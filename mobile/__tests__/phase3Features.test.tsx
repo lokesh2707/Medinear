@@ -70,6 +70,7 @@ const mockLogout = jest.fn();
 
 jest.mock('../src/store/auth.store', () => ({
   useAuth: () => ({
+    status: 'authenticated',
     user: {
       id: 'usr_1',
       email: 'maya@demo.medinear.app',
@@ -90,6 +91,7 @@ jest.mock('../src/store/auth.store', () => ({
     unreadCount: 2,
     setUserProfile: mockSetUserProfile,
     setUnreadCount: mockSetUnreadCount,
+    setPendingAuthAction: jest.fn(),
     logout: mockLogout,
   }),
 }));
@@ -111,6 +113,7 @@ jest.mock('../src/hooks/useCustomerQueries', () => ({
   useCancelReservationMutation: () => mockCancelReservationMut(),
   useReservationDetailQuery: jest.fn(),
   useReservationsQuery: jest.fn(),
+  useMedicineDetailQuery: () => ({ data: undefined, isSuccess: false }),
   useSubmitReviewMutation: () => mockSubmitReviewMut(),
   useUpdateProfileMutation: () => mockUpdateProfileMut(),
   useMyDisputesQuery: () => mockMyDisputesQuery(),

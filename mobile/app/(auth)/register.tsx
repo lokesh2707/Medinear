@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import {
   Building2,
   Clock,
@@ -109,8 +109,20 @@ const registerSchema = z
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export default function RegisterScreen() {
-  const { register: registerAccount, authError, clearAuthError } = useAuth();
+  const router = useRouter();
+  const {
+    register: registerAccount,
+    authError,
+    clearAuthError,
+    pendingAuthAction,
+    clearPendingAuthAction,
+  } = useAuth();
   const [submitting, setSubmitting] = useState(false);
+
+  const handleBrowseAsGuest = () => {
+    clearPendingAuthAction?.();
+    router.replace('/(customer)');
+  };
 
   const {
     control,
@@ -637,6 +649,17 @@ export default function RegisterScreen() {
             icon={<UserPlus size={18} color={colors.white} />}
           />
 
+          {pendingAuthAction ? (
+            <StatusBanner
+              variant="info"
+              message={
+                pendingAuthAction.type === 'reserve'
+                  ? `Create a customer account to continue reserving ${pendingAuthAction.params.medicineName || 'your selected medicine'}.`
+                  : `Create a customer account to continue reporting a stock issue${pendingAuthAction.params.medicineName ? ` for ${pendingAuthAction.params.medicineName}` : ''}.`
+              }
+            />
+          ) : null}
+
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>Already have an account?</Text>
             <Link href="/(auth)/login" asChild>
@@ -645,6 +668,12 @@ export default function RegisterScreen() {
               </Pressable>
             </Link>
           </View>
+
+          <PrimaryButton
+            title="Browse as Guest"
+            variant="outline"
+            onPress={handleBrowseAsGuest}
+          />
         </View>
       </View>
     </ScreenContainer>

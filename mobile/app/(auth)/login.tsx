@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { Clock, Lock, LogIn, Mail, MapPin, QrCode, Wifi, WifiOff } from 'lucide-react-native';
 import { z } from 'zod';
 import { getApiBaseUrl } from '../../src/api/client';
@@ -44,8 +44,15 @@ const LOGIN_HIGHLIGHTS = [
 ] as const;
 
 export default function LoginScreen() {
-  const { login, authError, clearAuthError } = useAuth();
+  const router = useRouter();
+  const { login, authError, clearAuthError, pendingAuthAction, clearPendingAuthAction } =
+    useAuth();
   const [submitting, setSubmitting] = useState(false);
+
+  const handleBrowseAsGuest = () => {
+    clearPendingAuthAction?.();
+    router.replace('/(customer)');
+  };
 
   const healthQuery = useQuery({
     queryKey: ['api-health'],
@@ -182,6 +189,17 @@ export default function LoginScreen() {
             icon={<LogIn size={18} color={colors.white} />}
           />
 
+          {pendingAuthAction ? (
+            <StatusBanner
+              variant="info"
+              message={
+                pendingAuthAction.type === 'reserve'
+                  ? `Sign in as a customer to continue reserving ${pendingAuthAction.params.medicineName || 'your selected medicine'}.`
+                  : `Sign in as a customer to continue reporting a stock issue${pendingAuthAction.params.medicineName ? ` for ${pendingAuthAction.params.medicineName}` : ''}.`
+              }
+            />
+          ) : null}
+
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>New to MediNear?</Text>
             <Link href="/(auth)/register" asChild>
@@ -190,6 +208,12 @@ export default function LoginScreen() {
               </Pressable>
             </Link>
           </View>
+
+          <PrimaryButton
+            title="Browse as Guest"
+            variant="outline"
+            onPress={handleBrowseAsGuest}
+          />
         </View>
       </View>
 

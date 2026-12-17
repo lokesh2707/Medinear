@@ -24,7 +24,7 @@ import {
 import { extractApiErrorMessage } from '../../../src/api/client';
 import { EmptyStateCard } from '../../../src/components/EmptyStateCard';
 import { LoadingState } from '../../../src/components/LoadingState';
-import { MediNearLogo } from '../../../src/components/MediNearLogo';
+import { LogoutNotice } from '../../../src/components/LogoutNotice';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { StatusBanner } from '../../../src/components/StatusBanner';
 import { useCustomerLocation } from '../../../src/features/customer/location/locationStore';
@@ -48,7 +48,9 @@ export default function CustomerDashboardScreen() {
     lng: location?.lng ?? null,
   });
 
-  if (!user || user.role !== 'customer') {
+  const isCustomer = Boolean(user && user.role === 'customer');
+
+  if (user && user.role !== 'customer') {
     return null;
   }
 
@@ -87,12 +89,12 @@ export default function CustomerDashboardScreen() {
           />
         }
       >
+        <LogoutNotice />
         <View style={styles.headerRow}>
           <View style={styles.brandRow}>
-            <MediNearLogo size={38} />
             <View style={styles.greetingWrap}>
               <Text style={styles.greeting} numberOfLines={1}>
-                Hello, {user.full_name}
+                {isCustomer && user ? `Hello, ${user.full_name}` : 'Find medicines near you'}
               </Text>
               <Pressable
                 onPress={() => router.push('/(customer)/location')}
@@ -105,38 +107,58 @@ export default function CustomerDashboardScreen() {
               </Pressable>
             </View>
           </View>
-          <View style={styles.headerActions}>
-            <Pressable
-              onPress={() => router.push('/(customer)/(tabs)/profile')}
-              style={styles.iconBtn}
-              accessibilityLabel="Customer profile"
-              hitSlop={8}
-            >
-              <User size={18} color={colors.primary} />
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/(customer)/notifications')}
-              style={styles.iconBtn}
-              accessibilityLabel="Notifications"
-              hitSlop={8}
-            >
-              <Bell size={18} color={colors.textSecondary} />
-              {unreadCount > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable
-              onPress={handleLogout}
-              disabled={signingOut}
-              style={styles.iconBtn}
-              accessibilityLabel="Sign out"
-              hitSlop={8}
-            >
-              <LogOut size={18} color={colors.textSecondary} />
-            </Pressable>
-          </View>
+          {isCustomer ? (
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => router.push('/(customer)/(tabs)/profile')}
+                style={styles.iconBtn}
+                accessibilityLabel="Customer account"
+                hitSlop={8}
+              >
+                <User size={18} color={colors.primary} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(customer)/notifications')}
+                style={styles.iconBtn}
+                accessibilityLabel="Notifications"
+                hitSlop={8}
+              >
+                <Bell size={18} color={colors.textSecondary} />
+                {unreadCount > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={handleLogout}
+                disabled={signingOut}
+                style={styles.iconBtn}
+                accessibilityLabel="Sign out"
+                hitSlop={8}
+              >
+                <LogOut size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.guestHeaderActions}>
+              <Pressable
+                onPress={() => router.push('/(auth)/login')}
+                style={styles.guestSignInBtn}
+                accessibilityLabel="Customer sign in"
+              >
+                <Text style={styles.guestSignInText}>Sign In</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/(auth)/login')}
+                style={styles.guestPharmacyBtn}
+                accessibilityLabel="Pharmacy login"
+              >
+                <Building2 size={14} color={colors.textSecondary} />
+                <Text style={styles.guestPharmacyText}>Pharmacy</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         <View style={styles.searchCard}>
@@ -333,6 +355,37 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     gap: spacing.xs,
+  },
+  guestHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  guestSignInBtn: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 3,
+    borderRadius: radius.md,
+  },
+  guestSignInText: {
+    ...typography.label,
+    color: colors.white,
+  },
+  guestPharmacyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  guestPharmacyText: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   iconBtn: {
     width: 40,

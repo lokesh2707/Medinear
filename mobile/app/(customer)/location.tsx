@@ -170,7 +170,7 @@ export default function LocationPickerScreen() {
   };
 
   const handleSaveToProfile = async () => {
-    if (!location) return;
+    if (!location || !user || user.role !== 'customer') return;
     setErrorMsg(null);
     setStatusMsg(null);
     try {
@@ -291,7 +291,7 @@ export default function LocationPickerScreen() {
             </Text>
 
             <View style={styles.actionRow}>
-              {user ? (
+              {user && user.role === 'customer' ? (
                 <PrimaryButton
                   title="Save to Profile"
                   variant="outline"
@@ -306,6 +306,11 @@ export default function LocationPickerScreen() {
                 style={styles.flexBtn}
               />
             </View>
+            {!user ? (
+              <Text style={styles.guestLocNote}>
+                Active for this browsing session. Sign in from Account to save to your profile.
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -404,5 +409,9 @@ const styles = StyleSheet.create({
   },
   flexBtn: {
     flex: 1,
+  },
+  guestLocNote: {
+    ...typography.caption,
+    color: colors.textMuted,
   },
 });

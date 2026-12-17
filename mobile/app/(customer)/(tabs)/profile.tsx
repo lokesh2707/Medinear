@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { AlertTriangle, Bell, LogOut, MapPin } from 'lucide-react-native';
+import { AlertTriangle, Bell, Building2, LogOut, MapPin, User } from 'lucide-react-native';
 import { extractApiErrorMessage } from '../../../src/api/client';
 import { FormInput } from '../../../src/components/FormInput';
+import { LogoutNotice } from '../../../src/components/LogoutNotice';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { StatusBanner } from '../../../src/components/StatusBanner';
 import { useUpdateProfileMutation } from '../../../src/hooks/useCustomerQueries';
@@ -32,7 +33,64 @@ export default function CustomerProfileScreen() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
-  if (!user) return null;
+  if (user && user.role !== 'customer') {
+    return null;
+  }
+
+  if (!user) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <ScrollView contentContainerStyle={styles.container}>
+          <LogoutNotice />
+          <View style={styles.card}>
+            <View style={styles.guestHeader}>
+              <View style={styles.guestIconWrap}>
+                <User size={24} color={colors.primaryDark} />
+              </View>
+              <View style={styles.guestHeaderText}>
+                <Text style={styles.guestTitle}>Customer Account</Text>
+                <Text style={styles.guestCopy}>
+                  Sign in or create an account to reserve medicines, save your delivery location,
+                  and track QR pickup passes.
+                </Text>
+              </View>
+            </View>
+            <View style={styles.guestActions}>
+              <PrimaryButton
+                title="Customer Sign In"
+                onPress={() => router.push('/(auth)/login')}
+              />
+              <PrimaryButton
+                title="Create Customer Account"
+                variant="outline"
+                onPress={() => router.push('/(auth)/register')}
+              />
+            </View>
+          </View>
+
+          <View style={styles.pharmacyCard}>
+            <View style={styles.guestHeader}>
+              <View style={styles.pharmacyIconWrap}>
+                <Building2 size={22} color={colors.text} />
+              </View>
+              <View style={styles.guestHeaderText}>
+                <Text style={styles.guestTitle}>Pharmacy Partner</Text>
+                <Text style={styles.guestCopy}>
+                  Manage branch inventory, confirm StockProof shelf counts, and verify customer QR
+                  pickups.
+                </Text>
+              </View>
+            </View>
+            <PrimaryButton
+              title="Pharmacy Partner Login"
+              variant="secondary"
+              onPress={() => router.push('/(auth)/login')}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   const handleSave = async () => {
     setErrorMsg(null);
@@ -80,6 +138,7 @@ export default function CustomerProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <LogoutNotice />
         <View style={styles.quickLinksCard}>
           <PrimaryButton
             title="Select Location on Map"
@@ -205,5 +264,49 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
     marginBottom: spacing.lg,
+  },
+  guestHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  guestHeaderText: {
+    flex: 1,
+    gap: 4,
+  },
+  guestTitle: {
+    ...typography.h3,
+    color: colors.text,
+  },
+  guestIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pharmacyIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.raisedSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pharmacyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  guestCopy: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  guestActions: {
+    gap: spacing.sm,
   },
 });

@@ -9,6 +9,7 @@ import { StatusBanner } from '../../../src/components/StatusBanner';
 import { AlternativesSection } from '../../../src/features/customer/alternatives/AlternativesSection';
 import { StockListingCard } from '../../../src/features/customer/stock/StockListingCard';
 import { useMedicineDetailQuery } from '../../../src/hooks/useCustomerQueries';
+import { useAuth } from '../../../src/store/auth.store';
 import { colors } from '../../../src/theme/colors';
 import { radius, spacing } from '../../../src/theme/spacing';
 import { typography } from '../../../src/theme/typography';
@@ -16,7 +17,9 @@ import { typography } from '../../../src/theme/typography';
 export default function MedicineDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { status, user, setPendingAuthAction } = useAuth();
   const detailQuery = useMedicineDetailQuery(id);
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
 
   if (detailQuery.isLoading) {
     return (
@@ -128,31 +131,60 @@ export default function MedicineDetailScreen() {
                   <View style={styles.listingActions}>
                     <PrimaryButton
                       title="Reserve Stock"
-                      onPress={() =>
+                      onPress={() => {
+                        const invId = listing.inventory_id ?? listing.id;
+                        const phmName = `${listing.parent_org_name} — ${listing.branch_name}`;
+                        if (!isAuthenticatedCustomer) {
+                          setPendingAuthAction({
+                            type: 'reserve',
+                            params: {
+                              inventoryId: invId,
+                              medicineId: medicine.id,
+                              medicineName: medicine.brand_name,
+                              pharmacyName: phmName,
+                              price: String(listing.price),
+                              availableQty: String(listing.available_qty),
+                            },
+                          });
+                          router.push('/(auth)/login');
+                          return;
+                        }
                         router.push(
                           `/(customer)/reserve?inventoryId=${encodeURIComponent(
-                            listing.inventory_id ?? listing.id
+                            invId
+                          )}&medicineId=${encodeURIComponent(
+                            medicine.id
                           )}&medicineName=${encodeURIComponent(
                             medicine.brand_name
-                          )}&pharmacyName=${encodeURIComponent(
-                            `${listing.parent_org_name} — ${listing.branch_name}`
-                          )}&price=${encodeURIComponent(
+                          )}&pharmacyName=${encodeURIComponent(phmName)}&price=${encodeURIComponent(
                             String(listing.price)
                           )}&availableQty=${encodeURIComponent(String(listing.available_qty))}`
-                        )
-                      }
+                        );
+                      }}
                       style={styles.reserveBtn}
                     />
                     <PrimaryButton
                       title="Report Issue"
                       variant="outline"
-                      onPress={() =>
+                      onPress={() => {
+                        const invId = listing.inventory_id ?? listing.id;
+                        if (!isAuthenticatedCustomer) {
+                          setPendingAuthAction({
+                            type: 'dispute',
+                            params: {
+                              inventoryId: invId,
+                              medicineName: medicine.brand_name,
+                            },
+                          });
+                          router.push('/(auth)/login');
+                          return;
+                        }
                         router.push(
                           `/(customer)/disputes?inventoryId=${encodeURIComponent(
-                            listing.inventory_id ?? listing.id
+                            invId
                           )}&medicineName=${encodeURIComponent(medicine.brand_name)}`
-                        )
-                      }
+                        );
+                      }}
                     />
                   </View>
                 ) : null}

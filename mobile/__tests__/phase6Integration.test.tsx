@@ -252,6 +252,7 @@ describe('Phase 6 — Cross-Role Integration, Security & HTTP Error Handling', (
       });
 
       expect(screen.getByTestId('auth-status').props.children).toBe('unauthenticated');
+      expect(latestCtx.sessionNotice).toBe('Logged out successfully');
       expect(mockDeleteItemAsync).toHaveBeenCalledWith(AUTH_TOKEN_STORAGE_KEY);
 
       loginSpy.mockResolvedValueOnce({

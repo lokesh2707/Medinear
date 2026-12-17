@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { AlertTriangle, BarChart3, Bell, Building2, LogOut } from 'lucide-react-native';
 import { getApiBaseUrl } from '../../../src/api/client';
+import { LogoutNotice } from '../../../src/components/LogoutNotice';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { BranchSelectorBar } from '../../../src/features/pharmacy/branch/BranchSelectorBar';
 import { useAuth } from '../../../src/store/auth.store';
@@ -30,6 +31,7 @@ export default function PharmacyProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
+        <LogoutNotice />
         <BranchSelectorBar />
 
         <View style={styles.card}>

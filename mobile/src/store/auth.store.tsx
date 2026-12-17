@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   extractApiErrorMessage,
   getStoredAuthToken,
@@ -17,13 +17,40 @@ import type {
 
 export type AuthStatus = 'initializing' | 'authenticated' | 'unauthenticated';
 
+export type PendingAuthAction =
+  | {
+      type: 'reserve';
+      params: {
+        inventoryId: string;
+        medicineId?: string;
+        medicineName?: string;
+        pharmacyName?: string;
+        price?: string;
+        availableQty?: string;
+        quantity?: number;
+      };
+    }
+  | {
+      type: 'dispute';
+      params: {
+        inventoryId?: string;
+        medicineName?: string;
+      };
+    };
+
 interface AuthContextValue {
   status: AuthStatus;
   user: UserProfile | null;
   pharmacies: PharmacyBranch[];
   unreadCount: number;
   authError: string | null;
+  sessionNotice: string | null;
+  pendingAuthAction: PendingAuthAction | null;
   clearAuthError: () => void;
+  clearSessionNotice: () => void;
+  setPendingAuthAction: (action: PendingAuthAction | null) => void;
+  consumePendingAuthAction: () => PendingAuthAction | null;
+  clearPendingAuthAction: () => void;
   restoreSession: () => Promise<void>;
   setUserProfile: (nextUser: UserProfile) => void;
   setUnreadCount: (count: number) => void;
@@ -44,14 +71,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pharmacies, setPharmacies] = useState<PharmacyBranch[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [pendingAuthAction, setPendingAuthActionState] = useState<PendingAuthAction | null>(null);
+  const pendingAuthActionRef = useRef<PendingAuthAction | null>(null);
+
+  const setPendingAuthAction = useCallback((action: PendingAuthAction | null) => {
+    pendingAuthActionRef.current = action;
+    setPendingAuthActionState(action);
+  }, []);
+
+  const clearPendingAuthAction = useCallback(() => {
+    pendingAuthActionRef.current = null;
+    setPendingAuthActionState(null);
+  }, []);
+
+  const consumePendingAuthAction = useCallback((): PendingAuthAction | null => {
+    const current = pendingAuthActionRef.current;
+    if (!current) return null;
+    pendingAuthActionRef.current = null;
+    setPendingAuthActionState(null);
+    return current;
+  }, []);
 
   const clearSessionState = useCallback(async () => {
     await setStoredAuthToken(null);
+    clearPendingAuthAction();
     setUser(null);
     setPharmacies([]);
     setUnreadCount(0);
     setStatus('unauthenticated');
-  }, []);
+  }, [clearPendingAuthAction]);
 
   const applyAuthenticatedResponse = useCallback(
     async (res: AuthResponse) => {
@@ -61,13 +110,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(ADMIN_MOBILE_REJECTION);
       }
 
+      if (res.user.role !== 'customer') {
+        clearPendingAuthAction();
+      }
+
       await setStoredAuthToken(res.token);
       setUser(res.user);
       setPharmacies(res.pharmacies ?? []);
       setAuthError(null);
+      setSessionNotice(null);
       setStatus('authenticated');
     },
-    [clearSessionState]
+    [clearPendingAuthAction, clearSessionState]
   );
 
   const restoreSession = useCallback(async () => {
@@ -91,18 +145,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (me.user.role !== 'customer') {
+        clearPendingAuthAction();
+      }
+
       setUser(me.user);
       setPharmacies(me.pharmacies ?? []);
       setUnreadCount(me.unreadCount ?? 0);
       setAuthError(null);
+      setSessionNotice(null);
       setStatus('authenticated');
     } catch {
       await clearSessionState();
     }
-  }, [clearSessionState]);
+  }, [clearPendingAuthAction, clearSessionState]);
 
   useEffect(() => {
     setOnUnauthorizedHandler(() => {
+      clearPendingAuthAction();
       setUser(null);
       setPharmacies([]);
       setUnreadCount(0);
@@ -113,7 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       setOnUnauthorizedHandler(null);
     };
-  }, [restoreSession]);
+  }, [clearPendingAuthAction, restoreSession]);
 
   const login = useCallback(
     async (payload: LoginRequest) => {
@@ -168,10 +228,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAuthError(null);
       await clearSessionState();
+      setSessionNotice('Logged out successfully');
     }
   }, [clearSessionState]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
   const setUserProfile = useCallback((nextUser: UserProfile) => setUser(nextUser), []);
 
   const value = useMemo<AuthContextValue>(
@@ -181,7 +243,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pharmacies,
       unreadCount,
       authError,
+      sessionNotice,
+      pendingAuthAction,
       clearAuthError,
+      clearSessionNotice,
+      setPendingAuthAction,
+      consumePendingAuthAction,
+      clearPendingAuthAction,
       restoreSession,
       setUserProfile,
       setUnreadCount,
@@ -196,7 +264,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pharmacies,
       unreadCount,
       authError,
+      sessionNotice,
+      pendingAuthAction,
       clearAuthError,
+      clearSessionNotice,
+      setPendingAuthAction,
+      consumePendingAuthAction,
+      clearPendingAuthAction,
       restoreSession,
       setUserProfile,
       login,

@@ -58,6 +58,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [customerProfileNonce, setCustomerProfileNonce] = useState(0);
+  const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
 
   const navigate = useCallback((to: string) => {
     const normalized = to.startsWith('/') ? to : `/${to}`;
@@ -127,6 +128,7 @@ export default function App() {
 
   const handleAuthenticated = useCallback(
     (authedUser: UserProfile) => {
+      setLogoutNotice(null);
       setUser(authedUser);
       if (authedUser.role === 'pharmacy') navigate('/pharmacy');
       else if (authedUser.role === 'admin') navigate('/admin');
@@ -143,12 +145,19 @@ export default function App() {
     }
     setAuthToken(null);
     setUser(null);
+    setLogoutNotice('Logged out successfully');
     if (route === 'admin') {
       navigate('/admin');
     } else {
       navigate('/');
     }
   }, [navigate, route]);
+
+  useEffect(() => {
+    if (!logoutNotice) return;
+    const timer = window.setTimeout(() => setLogoutNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [logoutNotice]);
 
   if (!authReady) {
     return (
@@ -161,12 +170,19 @@ export default function App() {
   // Isolated hidden Super Admin route (/admin or /super-admin)
   if (route === 'admin') {
     return (
-      <SuperAdminPage
-        user={user}
-        onAuthenticated={handleAuthenticated}
-        onLogout={handleLogout}
-        onNavigateHome={() => navigate('/')}
-      />
+      <div className="min-h-screen flex flex-col bg-[#f5f7fa]">
+        {logoutNotice ? (
+          <div className="px-4 py-3 bg-[#dcfce7] text-[#166534] text-sm border-b border-[rgba(22,101,52,0.16)]">
+            {logoutNotice}
+          </div>
+        ) : null}
+        <SuperAdminPage
+          user={user}
+          onAuthenticated={handleAuthenticated}
+          onLogout={handleLogout}
+          onNavigateHome={() => navigate('/')}
+        />
+      </div>
     );
   }
 
@@ -335,6 +351,24 @@ export default function App() {
           </nav>
         </div>
       </header>
+
+      {logoutNotice ? (
+        <div
+          role="status"
+          className="border-b border-[rgba(22,101,52,0.16)] bg-[#dcfce7] text-[#166534] text-sm"
+        >
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <span>{logoutNotice}</span>
+            <button
+              type="button"
+              onClick={() => setLogoutNotice(null)}
+              className="text-xs font-medium text-[#166534] hover:opacity-80"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <main
         className={`flex-1 w-full mx-auto min-w-0 ${

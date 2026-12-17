@@ -5,6 +5,7 @@ import {
   type MedicineSearchParams,
   type PharmacySearchParams,
 } from '../services/customer.service';
+import { useAuth } from '../store/auth.store';
 import type { ProfileUpdateRequest } from '../types/customer.types';
 
 export const customerQueryKeys = {
@@ -106,17 +107,22 @@ export function useSubmitReviewMutation(pharmacyId: string) {
 }
 
 export function useReservationsQuery() {
+  const { status, user } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   return useQuery({
     queryKey: customerQueryKeys.reservations,
     queryFn: () => customerService.getReservations(),
+    enabled: isAuthenticatedCustomer,
   });
 }
 
 export function useReservationDetailQuery(id: string | undefined) {
+  const { status, user } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   return useQuery({
     queryKey: customerQueryKeys.reservationDetail(id ?? ''),
     queryFn: () => customerService.getReservationDetail(id!),
-    enabled: Boolean(id),
+    enabled: isAuthenticatedCustomer && Boolean(id),
   });
 }
 
@@ -159,9 +165,12 @@ export function useUpdateProfileMutation() {
 }
 
 export function useMyDisputesQuery() {
+  const { status, user } = useAuth();
+  const isAuthenticatedCustomer = status === 'authenticated' && user?.role === 'customer';
   return useQuery({
     queryKey: customerQueryKeys.disputes,
     queryFn: () => customerService.getMyDisputes(),
+    enabled: isAuthenticatedCustomer,
   });
 }
 
@@ -179,9 +188,13 @@ export function useCreateDisputeMutation() {
 }
 
 export function useNotificationsQuery() {
+  const { status, user } = useAuth();
+  const isAuthenticatedUser =
+    status === 'authenticated' && (user?.role === 'customer' || user?.role === 'pharmacy');
   return useQuery({
     queryKey: customerQueryKeys.notifications,
     queryFn: () => customerService.getNotifications(),
+    enabled: isAuthenticatedUser,
   });
 }
 
